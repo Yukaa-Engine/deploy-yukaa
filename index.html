@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instant HTML Deployer V2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script> <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        glass: "rgba(0, 0, 0, 0.8)",
+                        glassBorder: "rgba(255, 255, 255, 0.1)",
+                        neon: "#00f3ff",
+                        neonPurple: "#bc13fe"
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #000000;
+            background-image: 
+                url('https://b.top4top.io/p_3652ya4j80.jpg'),
+                radial-gradient(circle at 10% 20%, rgba(188, 19, 254, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(0, 243, 255, 0.1) 0%, transparent 40%);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            color: white;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* FIX 1: Body before adalah background utama, biarkan dia yang menggelapkan */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8); /* Sedikit lebih gelap */
+            z-index: -1;
+        }
+
+        .glass-panel {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .float-anim { animation: float 6s ease-in-out infinite; }
+
+        .glow-text {
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5), 0 0 20px rgba(0, 243, 255, 0.3);
+        }
+
+        .page-section {
+            /* FIX 2: Gunakan absolute untuk transisi smooth dan memastikan semua tertutup */
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100%;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out; /* Transisi yang lebih halus */
+            padding-top: 80px; /* Offset Navbar */
+        }
+        
+        .page-section.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000000; }
+        ::-webkit-scrollbar-thumb { background: #222; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00f3ff; }
+        
+        .loader {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-left-color: #00f3ff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Audio Player Styles */
+        .audio-player-page {
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 12px;
+            padding: 30px;
+            width: 100%;
+            max-width: 450px; 
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+        
+        /* ... Sisa styles audio player tetap sama ... */
+
+        .toggle-btn { display: none; } 
+
+        .player-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .player-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #00f3ff;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .volume-control i {
+            color: #bc13fe;
+            font-size: 18px;
+        }
+
+        .volume-slider {
+            width: 120px;
+            -webkit-appearance: none;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #00f3ff;
+            cursor: pointer;
+        }
+
+        .player-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            margin: 30px 0;
+        }
+
+        .control-btn {
+            background: transparent;
+            border: 2px solid #00f3ff;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            color: #00f3ff;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: #00f3ff;
+            color: black;
+            transform: scale(1.1);
+        }
+
+        .control-btn.play-btn {
+            width: 80px;
+            height: 80px;
+            font-size: 30px;
+            border-width: 3px;
+        }
+
+        .progress-container {
+            margin-top: 25px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress {
+            height: 100%;
+            background: linear-gradient(90deg, #bc13fe, #00f3ff);
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .time-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 8px;
+        }
+
+        .song-info {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .song-title {
+            font-weight: bold;
+            color: #00f3ff;
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .visualizer {
+            height: 60px; 
+            width: 100%;
+            margin: 20px 0;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .bar {
+            width: 6px; 
+            background: linear-gradient(to top, #bc13fe, #00f3ff);
+            border-radius: 3px;
+            animation: bounce 1s ease infinite alternate;
+        }
+
+        @keyframes bounce {
+            0% { height: 10%; }
+            100% { height: 100%; }
+        }
+
+        .bar:nth-child(1) { animation-delay: 0.1s; }
+        .bar:nth-child(2) { animation-delay: 0.2s; }
+        .bar:nth-child(3) { animation-delay: 0.3s; }
+        .bar:nth-child(4) { animation-delay: 0.4s; }
+        .bar:nth-child(5) { animation-delay: 0.5s; }
+        .bar:nth-child(6) { animation-delay: 0.6s; }
+        .bar:nth-child(7) { animation-delay: 0.7s; }
+        .bar:nth-child(8) { animation-delay: 0.8s; }
+        .bar:nth-child(9) { animation-delay: 0.9s; }
+        .bar:nth-child(10) { animation-delay: 1s; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+
+    <audio id="backgroundAudio" loop>
+        <source src="https://c.top4top.io/m_3652450mh1.mp3" type="audio/mpeg">
+        Your browser does not support the audio element.
+    </audio>
+
+    <nav class="fixed top-0 w-full z-50 glass-panel border-b-0">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-2xl font-bold tracking-wider text-white">
+                DEPLOY<span class="text-neon">Yuka</span>
+            </div>
+            <div class="hidden md:flex space-x-8">
+                <button onclick="navTo('home')" class="hover:text-neon transition-colors">Beranda</button>
+                <button onclick="navTo('deploy')" class="hover:text-neon transition-colors">Deploy</button>
+                <button onclick="navTo('player-page')" class="hover:text-neon transition-colors flex items-center gap-2">
+                    <i class="fas fa-music text-neonPurple"></i> Musik
+                </button>
+                <button onclick="navTo('about')" class="hover:text-neon transition-colors">Tentang Kami</button>
+            </div>
+            <button class="md:hidden text-2xl" onclick="toggleMobileMenu()">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+    </nav>
+
+    <div id="mobileMenu" class="fixed inset-0 z-40 bg-black/98 transform translate-x-full transition-transform duration-300 md:hidden flex flex-col justify-center items-center space-y-8">
+        <button onclick="toggleMobileMenu()" class="absolute top-6 right-6 text-3xl"><i class="fas fa-times"></i></button>
+        <button onclick="navTo('home'); toggleMobileMenu()" class="text-2xl hover:text-neon">Beranda</button>
+        <button onclick="navTo('deploy'); toggleMobileMenu()" class="text-2xl hover:text-neon">Deploy</button>
+        <button onclick="navTo('player-page'); toggleMobileMenu()" class="text-2xl hover:text-neon flex items-center gap-2"><i class="fas fa-music text-neonPurple"></i> Musik</button>
+        <button onclick="navTo('about'); toggleMobileMenu()" class="text-2xl hover:text-neon">Tentang Kami</button>
+    </div>
+
+    <main class="flex-grow flex items-center justify-center pt-20 px-4 relative">
+        
+        <section id="home" class="page-section active flex-col items-center justify-center text-center max-w-4xl mx-auto">
+            <div class="float-anim mb-8">
+                <i class="fas fa-rocket text-8xl bg-clip-text text-transparent bg-gradient-to-r from-neon to-neonPurple"></i>
+            </div>
+            <h1 class="text-5xl md:text-7xl font-bold mb-6 glow-text leading-tight">
+                Ubah HTML Menjadi <br> Website Live
+            </h1>
+            <p class="text-gray-300 text-lg md:text-xl mb-10 max-w-2xl mx-auto">
+                Tanpa konfigurasi. Masukkan kode, pilih subdomain, dan online sekarang juga. Mendukung deployment file HTML tunggal atau proyek ZIP.
+            </p>
+            <button onclick="navTo('deploy')" class="group relative px-8 py-4 bg-transparent border border-neon text-neon font-bold text-lg rounded-full overflow-hidden hover:text-black transition-colors duration-300">
+                <span class="absolute inset-0 w-full h-full bg-neon transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300 ease-out"></span>
+                <span class="relative z-10 flex items-center gap-2">
+                    MULAI DEPLOY SEKARANG <i class="fas fa-arrow-right"></i>
+                </span>
+            </button>
+        </section>
+
+        <section id="deploy" class="page-section flex-col items-center max-w-3xl mx-auto">
+            <div class="glass-panel w-full p-8 rounded-2xl">
+                <h2 class="text-3xl font-bold mb-6 text-center"><span class="text-neonPurple">Deploy</span> Warshkop</h2>
+                
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-300 mb-2">Nama Website (Subdomain)</label>
+                    <div class="relative">
+                        <input type="text" id="projectName" placeholder="contoh: portofolio-saya" 
+                            class="w-full bg-black/70 border border-gray-700 rounded-lg py-3 px-4 focus:outline-none focus:border-neon text-white transition-colors"
+                            oninput="validateName(this)">
+                        <span class="absolute right-4 top-3 text-gray-400 text-sm">.vercel.app</span>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1">*Hanya huruf kecil, angka, dan tanda hubung. Minimal 3 karakter.</p>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-300 mb-2">Upload File Project</label>
+                    <div class="w-full bg-black/70 border border-gray-700 hover:border-neon border-dashed border-2 rounded-lg py-8 px-4 flex flex-col items-center justify-center transition-colors cursor-pointer relative group">
+                        <input type="file" id="htmlFile" accept=".html,.zip" 
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                            onchange="handleFileSelect(this)">
+                        
+                        <div class="text-center group-hover:scale-105 transition-transform duration-300">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3 group-hover:text-neon"></i>
+                            <p class="text-gray-300 font-medium">Klik atau Tarik File ke sini</p>
+                            <p class="text-xs text-gray-400 mt-1">Mendukung file **.html** tunggal atau **.zip** (untuk banyak aset).</p>
+                        </div>
+                    </div>
+                    <div id="fileNameDisplay" class="hidden mt-3 p-3 bg-neon/10 border border-neon/30 rounded-lg flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-sm text-neon">
+                            <i class="fas fa-file-code" id="fileIcon"></i> <span id="fileNameText">filename.html</span>
+                        </span>
+                        <i class="fas fa-check-circle text-neon"></i>
+                    </div>
+                </div>
+
+                <button id="deployBtn" onclick="deployToVercel()" class="w-full bg-gradient-to-r from-neonPurple to-blue-600 hover:from-neonPurple hover:to-blue-500 text-white font-bold py-4 rounded-lg transition-all transform hover:scale-[1.01] flex justify-center items-center gap-3">
+                    <span id="btnText">DEPLOY KE INTERNET</span>
+                    <div id="btnLoader" class="loader hidden"></div>
+                </button>
+
+                <div id="resultArea" class="hidden mt-8 p-4 border border-green-500/30 bg-green-500/10 rounded-lg text-center animate-pulse">
+                    <p class="text-green-400 font-bold mb-2">Berhasil Di-deploy, tunggu 1 hingga 2 menit untuk di proses🚀</p>
+                    <p class="text-sm text-gray-300 mb-3">Website kamu sudah live di:</p>
+                    <a id="finalLink" href="#" target="_blank" class="text-xl text-white underline decoration-neon underline-offset-4 hover:text-neon break-all"></a>
+                </div>
+                
+                <div id="errorArea" class="hidden mt-8 p-4 border border-red-500/30 bg-red-500/10 rounded-lg text-center">
+                    <p class="text-red-400 font-bold mb-1">Gagal Deploy</p>
+                    <p id="errorMsg" class="text-sm text-gray-300"></p>
+                </div>
+            </div>
+        </section>
+
+        <section id="player-page" class="page-section flex-col items-center justify-center max-w-lg mx-auto">
+            <div id="audioPlayer" class="audio-player-page">
+                <div class="player-header">
+                    <div class="player-title">🎧 BACKGROUND MUSIC</div>
+                    <div class="volume-control">
+                        <i class="fas fa-volume-up"></i>
+                        <input type="range" min="0" max="100" value="50" class="volume-slider" id="volumeSlider" oninput="changeVolume(this.value)">
+                    </div>
+                </div>
+
+                <div class="song-info">
+                    <div class="song-title">Warshkop Theme</div>
+                    <div>Background Music</div>
+                </div>
+
+                <div class="visualizer" id="visualizer">
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                </div>
+
+                <div class="player-controls">
+                    <button class="control-btn" onclick="skipBackward()">
+                        <i class="fas fa-step-backward"></i>
+                    </button>
+                    <button class="control-btn play-btn" onclick="togglePlay()" id="playBtn">
+                        <i class="fas fa-play" id="playIcon"></i>
+                    </button>
+                    <button class="control-btn" onclick="skipForward()">
+                        <i class="fas fa-step-forward"></i>
+                    </button>
+                </div>
+
+                <div class="progress-container">
+                    <div class="progress-bar" onclick="seekAudio(event)">
+                        <div class="progress" id="progressBar"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span>
+                        <span id="totalTime">0:00</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="about" class="page-section flex-col items-center max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center w-full">
+                <div class="flex flex-col gap-6">
+                    <h2 class="text-4xl font-bold">Tentang <span class="text-neon">Kami</span></h2>
+                    <p class="text-gray-300 leading-relaxed">
+                        Kami adalah penyedia layanan deployment instan yang memudahkan developer dan kreator untuk mempublikasikan karya mereka ke internet tanpa hambatan teknis. Privasi dan kecepatan adalah prioritas kami.
+                    </p>
+                    <div class="grid grid-cols-1 gap-4">
+                        <a href="https://whatsapp.com/channel/0029VbC6x2s5fM5UExyryf31" target="_blank" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-white/5 transition-all">
+                            <i class="fab fa-whatsapp text-2xl text-green-500"></i>
+                            <div><h3 class="font-bold">WhatsApp</h3><p class="text-xs text-gray-400">Support 24/7</p></div>
+                        </a>
+                        <a href="" target="_blank" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-white/5 transition-all">
+                            <i class="fab fa-instagram text-2xl text-pink-500"></i>
+                            <div><h3 class="font-bold">Instagram</h3><p class="text-xs text-gray-400">Update Terbaru</p></div>
+                        </a>
+                        <a href="https://t.me/warshkopreal" target="_blank" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-white/5 transition-all">
+                            <i class="fab fa-telegram-plane text-2xl text-blue-400"></i>
+                            <div><h3 class="font-bold">Telegram</h3><p class="text-xs text-gray-400">Komunitas</p></div>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="hidden md:flex justify-center relative">
+                    <div class="absolute w-64 h-64 bg-neonPurple rounded-full blur-[100px] opacity-20"></div>
+                    <div class="glass-panel p-8 rounded-2xl relative z-10 border-t-4 border-neon">
+                        <div class="text-6xl text-center mb-4">🤝</div>
+                        <h3 class="text-2xl font-bold text-center mb-2">Partner Terpercaya</h3>
+                        <p class="text-center text-sm text-gray-300">Lebih dari 10.000+ website telah berhasil di-deploy menggunakan sistem kami.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="w-full py-6 text-center text-gray-400 text-sm mt-8 relative z-10">
+        <p>&copy; Welcome 2026 Yuka. All rights reserved.</p>
+        <p class="text-xs text-gray-600 mt-1">create by Yuka</p>
+    </footer>
+
+    <script>
+        const VERCEL_TOKEN = "ENXFjnpeU1JcF4db35y0tqmX"; 
+        
+        // Audio Player Variables (Tetap sama)
+        const audio = document.getElementById('backgroundAudio');
+        const playIcon = document.getElementById('playIcon');
+        const progressBar = document.getElementById('progressBar');
+        const currentTimeEl = document.getElementById('currentTime');
+        const totalTimeEl = document.getElementById('totalTime');
+        const volumeSlider = document.getElementById('volumeSlider');
+        let isPlaying = false;
+        
+        audio.volume = 0.5;
+
+        // Auto-play (Tetap sama)
+        document.addEventListener('click', function initAudio() {
+            if (!isPlaying) {
+                audio.play().then(() => {
+                    isPlaying = true;
+                    playIcon.classList.remove('fa-play');
+                    playIcon.classList.add('fa-pause');
+                    updateVisualizer();
+                }).catch(e => {
+                    console.log("Auto-play blocked:", e);
+                });
+            }
+            document.removeEventListener('click', initAudio);
+        }, { once: true });
+
+        // Utility Functions (Tetap sama)
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+        function updateProgress() {
+            if (audio.duration) {
+                const progress = (audio.currentTime / audio.duration) * 100;
+                progressBar.style.width = `${progress}%`;
+                currentTimeEl.textContent = formatTime(audio.currentTime);
+                totalTimeEl.textContent = formatTime(audio.duration);
+            }
+        }
+        function updateVisualizer() {
+            const bars = document.querySelectorAll('.bar');
+            bars.forEach(bar => {
+                if (isPlaying) {
+                    bar.style.animationPlayState = 'running';
+                } else {
+                    bar.style.animationPlayState = 'paused';
+                }
+            });
+        }
+        function togglePlay() {
+            if (isPlaying) {
+                audio.pause();
+                playIcon.classList.remove('fa-pause');
+                playIcon.classList.add('fa-play');
+            } else {
+                audio.play();
+                playIcon.classList.remove('fa-play');
+                playIcon.classList.add('fa-pause');
+            }
+            isPlaying = !isPlaying;
+            updateVisualizer();
+        }
+        function changeVolume(value) {
+            const volume = value / 100;
+            audio.volume = volume;
+            volumeSlider.value = value;
+        }
+        function skipForward() {
+            audio.currentTime += 10;
+        }
+        function skipBackward() {
+            audio.currentTime -= 10;
+        }
+        function seekAudio(event) {
+            const progressBar = event.currentTarget;
+            const clickPosition = event.offsetX;
+            const totalWidth = progressBar.clientWidth;
+            const percentage = clickPosition / totalWidth;
+            audio.currentTime = percentage * audio.duration;
+        }
+        audio.addEventListener('timeupdate', updateProgress);
+        audio.addEventListener('loadedmetadata', () => { totalTimeEl.textContent = formatTime(audio.duration); });
+        audio.addEventListener('play', () => { isPlaying = true; playIcon.classList.remove('fa-play'); playIcon.classList.add('fa-pause'); updateVisualizer(); });
+        audio.addEventListener('pause', () => { isPlaying = false; playIcon.classList.remove('fa-pause'); playIcon.classList.add('fa-play'); updateVisualizer(); });
+        audio.addEventListener('ended', () => { isPlaying = false; playIcon.classList.remove('fa-pause'); playIcon.classList.add('fa-play'); updateVisualizer(); });
+
+
+        // Navigation function (Disederhanakan untuk background normal)
+        function navTo(pageId) {
+            const allSections = document.querySelectorAll('.page-section');
+            const target = document.getElementById(pageId);
+
+            allSections.forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            // Tunggu sebentar untuk memastikan display:none bekerja
+            setTimeout(() => {
+                 if(target) {
+                    target.classList.add('active');
+                    // Karena kita menggunakan position: absolute di CSS, kita tetap perlu flex-col/center di sini
+                    target.classList.add('flex-col', 'items-center', 'justify-center'); 
+                }
+            }, 10); 
+        }
+        
+        function toggleMobileMenu() {
+            document.getElementById('mobileMenu').classList.toggle('translate-x-full');
+        }
+
+        function validateName(input) {
+            input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+        }
+        
+        function handleFileSelect(input) {
+            const display = document.getElementById('fileNameDisplay');
+            const text = document.getElementById('fileNameText');
+            const icon = document.getElementById('fileIcon');
+            
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                text.textContent = file.name;
+                display.classList.remove('hidden');
+                display.classList.add('flex');
+                
+                // Update ikon berdasarkan tipe file
+                if (file.name.toLowerCase().endsWith('.zip')) {
+                    icon.className = 'fas fa-file-archive';
+                } else {
+                    icon.className = 'fas fa-file-code';
+                }
+            } else {
+                display.classList.add('hidden');
+            }
+        }
+
+        // Membaca konten file teks (hanya untuk HTML tunggal)
+        function readFile(file) {
+            return new Promise((res, rej) => {
+                const reader = new FileReader();
+                reader.onload = e => res(e.target.result);
+                reader.onerror = rej;
+                reader.readAsText(file);
+            });
+        }
+        
+        // Logic Deployment V2.0 (Mendukung ZIP)
+        async function deployToVercel() {
+            const nameInput = document.getElementById('projectName');
+            const fileInput = document.getElementById('htmlFile');
+            const deployBtn = document.getElementById('deployBtn');
+            const btnText = document.getElementById('btnText');
+            const btnLoader = document.getElementById('btnLoader');
+            const resultArea = document.getElementById('resultArea');
+            const errorArea = document.getElementById('errorArea');
+            const finalLink = document.getElementById('finalLink');
+            const errorMsg = document.getElementById('errorMsg');
+
+            resultArea.classList.add('hidden');
+            errorArea.classList.add('hidden');
+
+            if (!nameInput.value || nameInput.value.length < 3) {
+                alert("Nama project minimal 3 karakter!");
+                return;
+            }
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert("Upload file index.html atau ZIP project dulu!");
+                return;
+            }
+
+            deployBtn.disabled = true;
+            btnText.textContent = "MEMPROSES...";
+            btnLoader.classList.remove('hidden');
+
+            const file = fileInput.files[0];
+            const isZip = file.name.toLowerCase().endsWith('.zip');
+            const projectName = nameInput.value;
+            
+            try {
+                let response;
+
+                if (isZip) {
+                    // --- Deployment File ZIP (Multipart Form Data) ---
+                    
+                    const formData = new FormData();
+                    // Struktur file Vercel untuk ZIP: file ZIP harus ada di root
+                    formData.append('file', file); 
+                    
+                    // JSON config (dipisah karena menggunakan FormData)
+                    const config = {
+                        name: projectName,
+                        projectSettings: {
+                            framework: null,
+                            buildCommand: null,
+                            installCommand: null,
+                            outputDirectory: null
+                        }
+                    };
+                    formData.append('config', JSON.stringify(config));
+
+
+                    response = await fetch("https://api.vercel.com/v13/deployments?forceNew=1", {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${VERCEL_TOKEN}`,
+                            // Content-Type tidak perlu diset manual untuk FormData
+                        },
+                        body: formData
+                    });
+
+                } else {
+                    // --- Deployment File HTML Tunggal (JSON Payload) ---
+                    
+                    const htmlContent = await readFile(file);
+                    
+                    const payload = {
+                        name: projectName,
+                        projectSettings: {
+                            framework: null,
+                            buildCommand: null,
+                            installCommand: null,
+                            outputDirectory: null
+                        },
+                        files: [
+                            {
+                                file: "index.html",
+                                data: htmlContent
+                            }
+                        ]
+                    };
+
+                    response = await fetch("https://api.vercel.com/v13/deployments", {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${VERCEL_TOKEN}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                }
+
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    const message = data.error ? data.error.message : "Gagal menghubungi Vercel. Coba lagi.";
+                    throw new Error(message);
+                }
+
+                const cleanUrl = `https://${projectName}.vercel.app`;
+
+                finalLink.href = cleanUrl;
+                finalLink.textContent = cleanUrl;
+                resultArea.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error("Deploy Error:", error);
+                errorMsg.textContent = error.message.includes('Vercel') ? error.message : "Kesalahan tidak terduga saat upload. Pastikan file ZIP/HTML benar.";
+                errorArea.classList.remove('hidden');
+            } finally {
+                deployBtn.disabled = false;
+                btnText.textContent = "DEPLOY KE INTERNET";
+                btnLoader.classList.add('hidden');
+            }
+        }
+
+        // Initialize visualizer on page load
+        window.addEventListener('load', () => {
+            updateVisualizer();
+        });
+    </script>
+</body>
+</html>
